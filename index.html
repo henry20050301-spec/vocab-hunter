@@ -155,7 +155,20 @@ function answer(btn,ok,correct,grid){
  save();
  app.querySelector(".bar i").style.width=Math.max(0,f.hp)/f.max*100+"%";
  app.append($("p",end||note,{className:"word"}));
- if(end){if(!ok)app.append($("p",note));app.append($("button","回地圖",{onclick:home}))}
+ if(end){
+  if(!ok)app.append($("p",note));
+  const btns=$("div","",{className:"row"});
+  btns.style.flexWrap="wrap";btns.style.justifyContent="center";
+  if(f.hp<=0){
+   const keys=Object.keys(THEMES).filter(t=>THEMES[t][1]||S.custom.some(c=>c[2]===t));
+   const nextTheme=keys[(keys.indexOf(theme)+1)%keys.length];
+   btns.append($("button","繼續挑戰",{onclick:()=>start(theme)}),$("button",`下一關：${nextTheme}`,{onclick:()=>start(nextTheme)}));
+  }else{
+   btns.append($("button","再挑戰一次",{onclick:()=>start(theme)}));
+  }
+  btns.append($("button","回地圖",{onclick:home}));
+  app.append(btns);
+ }
  else timer=setTimeout(next,ok?800:2200);
 }
 home();
