@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>單字獵人</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dcefe6;--card:#fbfffd;--ink:#173f45;--hp:#e4576b;--ok:#2f9e6e;--gold:#f2b134}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10282d;--card:#19383e;--ink:#e3f5ee}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Fredoka,"PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:640px;margin:auto;padding:20px}
+h1{margin:0;font-size:32px}
+button,textarea{font:inherit;color:inherit;background:var(--card);border:3px solid var(--ink);border-radius:12px;padding:10px 14px}
+button{cursor:pointer;box-shadow:0 4px 0 var(--ink)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button:disabled{cursor:default}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.zone{text-align:left;border-left-width:14px;border-left-color:var(--c)}
+.bar{height:16px;border:3px solid var(--ink);border-radius:9px;overflow:hidden;background:var(--card);margin:6px 0}
+.bar i{display:block;height:100%;background:var(--hp);transition:width .3s}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.monster{width:150px;height:130px;margin:34px auto 14px;background:var(--c);border:4px solid var(--ink);border-radius:50% 50% 38% 38%;position:relative}
+.monster:before,.monster:after{content:"";position:absolute;top:-22px;left:18px;border:14px solid transparent;border-bottom:30px solid var(--ink);border-top:0;transform:rotate(-25deg)}
+.monster:after{left:auto;right:18px;transform:rotate(25deg)}
+.monster b{position:absolute;top:36px;left:32px;width:28px;height:28px;border-radius:50%;background:#173f45;border:8px solid #fff}
+.monster b+b{left:auto;right:32px}
+.monster u{position:absolute;bottom:22px;left:45px;width:52px;height:22px;background:#173f45;border-radius:4px 4px 30px 30px;border-top:7px solid #fff}
+.hit{animation:hit .4s}
+@keyframes hit{25%{transform:translateX(-14px) rotate(-6deg)}75%{transform:translateX(14px) rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.word{font-size:34px;font-weight:600;text-align:center;overflow-wrap:anywhere}
+.right{background:var(--ok);color:#fff}.wrong{background:var(--hp);color:#fff}
+textarea{width:100%;height:110px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const THEMES={
+ "食物":["#f2b134","apple 蘋果,bread 麵包,rice 米飯,noodle 麵條,vegetable 蔬菜,beef 牛肉,dessert 甜點,beverage 飲料"],
+ "旅行交通":["#59a9e8","airport 機場,ticket 車票,luggage 行李,passport 護照,station 車站,bicycle 腳踏車,hotel 飯店,journey 旅程"],
+ "科技":["#9b86e0","computer 電腦,keyboard 鍵盤,network 網路,software 軟體,battery 電池,screen 螢幕,password 密碼,data 資料"],
+ "身體健康":["#ef8aa0","stomach 胃,shoulder 肩膀,medicine 藥,doctor 醫生,fever 發燒,hospital 醫院,exercise 運動,muscle 肌肉"],
+ "工作學校":["#d98c5f","meeting 會議,deadline 截止日期,salary 薪水,library 圖書館,homework 作業,colleague 同事,exam 考試,schedule 行程表"],
+ "自然天氣":["#6cbf84","mountain 山,river 河流,forest 森林,thunder 雷聲,cloud 雲,ocean 海洋,rainbow 彩虹,weather 天氣"],
+ "情緒個性":["#f08a4b","happy 快樂的,angry 生氣的,nervous 緊張的,brave 勇敢的,shy 害羞的,proud 驕傲的,curious 好奇的,patient 有耐心的"],
+ "動物":["#7fc4bd","elephant 大象,rabbit 兔子,tiger 老虎,dolphin 海豚,monkey 猴子,turtle 烏龜,eagle 老鷹,squirrel 松鼠"],
+ "其他":["#a5b4b8",""]
+};
+// 自動分類規則（依中文意思，順序有意義）
+const RULES=[
+ ["食物",/食|飯|麵|菜|肉|果|奶|蛋|茶|咖啡|酒|糖|餅|湯|飲|甜點|廚/],
+ ["旅行交通",/車|機場|飛機|船|旅|票|護照|行李|飯店|馬路|街|橋|海關|地圖/],
+ ["科技",/電腦|電子|網|軟體|硬體|程式|手機|螢幕|鍵盤|資料|機器|晶片|密碼/],
+ ["身體健康",/身體|手|腳|頭|眼|耳|鼻|口|牙|胃|心臟|病|藥|醫|痛|健康|運動/],
+ ["工作學校",/工作|公司|會議|薪|老闆|同事|學|課|考|作業|書|辦公|合約|客戶/],
+ ["自然天氣",/天氣|雨|雪|風|雲|雷|山|海|河|湖|樹|花|草|森林|太陽|月|星/],
+ ["情緒個性",/快樂|開心|難過|傷心|生氣|怕|緊張|害羞|勇敢|驕傲|好奇|耐心|情|善良|的$/],
+ ["動物",/動物|貓|狗|鳥|魚|蟲|獸|熊|馬|牛|羊|豬|虎|獅|象|蛇|兔|鼠|猴|鴨|雞|龜|鯨/]
+];
+const KEY="vocabHunter";
+let S={xp:0,box:{},kills:{},custom:[],fights:{}},canSave=true,theme,q,last,locked,timer;
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){canSave=false}
+const save=()=>{if(canSave)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){canSave=false}};
+const $=(tag,text,props)=>Object.assign(document.createElement(tag),{textContent:text||""},props);
+const app=document.getElementById("app");
+const words=()=>Object.entries(THEMES).flatMap(([t,[,s]])=>s?s.split(",").map(p=>[...p.split(" "),t]):[]).concat(S.custom);
+const level=()=>1+Math.floor(S.xp/100);
+const bar=p=>{const d=$("div","",{className:"bar"}),i=$("i");i.style.width=p+"%";d.append(i);return d};
+
+function home(){
+ clearTimeout(timer);
+ const all=words(),grid=$("div","",{className:"grid"});
+ app.replaceChildren($("h1","單字獵人"),$("div",`等級 ${level()}　經驗值 ${S.xp%100}/100`),bar(S.xp%100),grid);
+ for(const [t,[c]] of Object.entries(THEMES)){
+  const list=all.filter(w=>w[2]===t);if(!list.length)continue;
+  const b=$("button","",{className:"zone",onclick:()=>start(t)});b.style.setProperty("--c",c);
+  b.append($("strong",t),$("div",`熟練 ${list.filter(w=>S.box[w[0]]>=3).length}/${list.length}`),$("div",`擊敗 ${S.kills[t]||0} 隻`));
+  grid.append(b);
+ }
+ const ta=$("textarea","",{placeholder:"一行一個單字，例如：\ncake 蛋糕\nlawyer 律師 #工作學校"}),msg=$("p");
+ const add=$("button","加入並自動分類",{onclick:()=>{
+  const have=new Set(words().map(w=>w[0])),done=[];let skip=0;
+  for(const line of ta.value.split("\n").filter(l=>l.trim())){
+   const m=line.trim().match(/^([A-Za-z][A-Za-z' -]*?)[\s,，:：]+([^#]*[\u4e00-\u9fff][^#]*?)\s*(?:#(\S+))?$/);
+   const w=m&&m[1].toLowerCase();
+   if(!m||have.has(w)){skip++;continue}
+   const t=THEMES[m[3]]?m[3]:(RULES.find(r=>r[1].test(m[2]))||["其他"])[0];
+   S.custom.push([w,m[2].trim(),t]);have.add(w);done.push(`${w} → ${t}`);
+  }
+  save();home();
+  app.append($("p",`新增 ${done.length} 個，略過 ${skip} 個（重複或格式不符）。${done.join("、")}`));
+ }});
+ let sure=false;
+ const reset=$("button","清除所有進度",{onclick:()=>{
+  if(!sure){sure=true;reset.textContent="再按一次確定清除";return}
+  S={xp:0,box:{},kills:{},custom:[],fights:{}};save();home();
+ }});
+ app.append($("h2","新增我的單字"),ta,add,msg,$("p",canSave?"進度會自動儲存在這台裝置的瀏覽器。":"此瀏覽器無法儲存進度。"),reset);
+}
+
+function start(t){
+ theme=t;
+ if(!S.fights[t]){const max=5+Math.min(S.kills[t]||0,5);S.fights[t]={hp:max,max,hearts:3,combo:0}}
+ save();next();
+}
+
+function next(){
+ locked=false;
+ const all=words(),list=all.filter(w=>w[2]===theme);
+ // 越不熟的單字出現機率越高
+ const pool=list.flatMap(w=>w[0]===last&&list.length>1?[]:Array(5-(S.box[w[0]]??1)).fill(w));
+ q=pool[Math.random()*pool.length|0];last=q[0];
+ const rev=(S.box[q[0]]||0)>=2,ai=rev?0:1; // 熟一點後改為看中文選英文
+ const opts=[q[ai]];
+ for(const w of [...all].sort(()=>Math.random()-.5)){if(opts.length<4&&!opts.includes(w[ai]))opts.push(w[ai])}
+ opts.sort(()=>Math.random()-.5);
+ const f=S.fights[theme],m=$("div","",{className:"monster",id:"m",innerHTML:"<b></b><b></b><u></u>"});
+ m.style.setProperty("--c",THEMES[theme][0]);
+ const top=$("div","",{className:"row"});
+ top.append($("button","回地圖",{onclick:home}),$("strong",`${theme}魔王`),$("span","❤️".repeat(f.hearts)));
+ const grid=$("div","",{className:"grid"});
+ for(const o of opts)grid.append($("button",o,{onclick:e=>answer(e.target,o===q[ai],q[ai],grid)}));
+ app.replaceChildren(top,m,bar(f.hp/f.max*100),$("div",rev?q[1]:q[0],{className:"word"}),grid);
+ if(!rev&&window.speechSynthesis)app.append($("button","聽發音",{onclick:()=>{
+  const u=new SpeechSynthesisUtterance(q[0]);u.lang="en-US";speechSynthesis.cancel();speechSynthesis.speak(u)}}));
+}
+
+function answer(btn,ok,correct,grid){
+ if(locked)return;locked=true;
+ const f=S.fights[theme],m=document.getElementById("m");
+ let note;
+ [...grid.children].forEach(b=>{b.disabled=true;if(b.textContent===correct)b.className="right"});
+ if(ok){
+  f.combo++;const dmg=f.combo>=3?2:1;f.hp-=dmg;S.xp+=10;
+  S.box[q[0]]=Math.min(3,(S.box[q[0]]||0)+1);
+  m.classList.add("hit");note=dmg>1?"連擊！造成 2 點傷害":"命中！";
+ }else{
+  btn.className="wrong";f.combo=0;f.hearts--;S.box[q[0]]=0;
+  note=`答錯了：${q[0]} 是「${q[1]}」`;
+ }
+ let end="";
+ if(f.hp<=0){S.kills[theme]=(S.kills[theme]||0)+1;S.xp+=30;delete S.fights[theme];end="打倒魔王！經驗值 +30"}
+ else if(f.hearts<=0){delete S.fights[theme];end="你被打敗了，再挑戰一次吧"}
+ save();
+ app.querySelector(".bar i").style.width=Math.max(0,f.hp)/f.max*100+"%";
+ app.append($("p",end||note,{className:"word"}));
+ if(end){if(!ok)app.append($("p",note));app.append($("button","回地圖",{onclick:home}))}
+ else timer=setTimeout(next,ok?800:2200);
+}
+home();
+</script>
+</body>
+</html>
